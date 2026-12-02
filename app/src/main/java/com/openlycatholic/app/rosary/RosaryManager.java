@@ -2,25 +2,37 @@ package com.openlycatholic.app.rosary;
 
 
 import android.view.View;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.Spinner;
+import android.widget.HorizontalScrollView;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.documentfile.provider.DocumentFile;
+import androidx.core.content.ContextCompat;
 
 import com.openlycatholic.app.R;
 
 
 import java.util.Calendar;
+import java.util.ArrayList;
+import java.util.List;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
 import android.media.MediaPlayer;
 import android.net.Uri;
 
@@ -40,7 +52,31 @@ public class RosaryManager {
 
 
 
-    private Spinner daySpinner;
+    private LinearLayout dayFilterContainer;
+
+    private HorizontalScrollView dayFilterScrollView;
+
+    private final List<TextView> dayFilterButtons = new ArrayList<>();
+
+    private final String[] rosaryDays = {
+            "Sunday",
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday"
+    };
+
+    private final String[] rosaryDayLabels = {
+            "Sun",
+            "Mon",
+            "Tue",
+            "Wed",
+            "Thu",
+            "Fri",
+            "Sat"
+    };
 
 
     private ImageView mysteryImage;
@@ -58,6 +94,8 @@ public class RosaryManager {
 
     private TextView prayerContent;
 
+    private TextView decadeIntention;
+
     private LinearLayout audioControlsLayout;
 
     private Button playPauseButton;
@@ -69,6 +107,15 @@ public class RosaryManager {
     private static final String PREFS_NAME = "AudioRosaryPrefs";
     private static final String KEY_AUDIO_ENABLED = "audio_enabled";
     private static final String KEY_FOLDER_URI = "folder_uri";
+    private static final String INTENTIONS_PREFS_NAME = "RosaryIntentions";
+    private static final String KEY_SINGLE_INTENTION_MODE = "single_intention_mode";
+    private static final String KEY_SINGLE_INTENTION = "single_intention";
+    private static final String[] DECADE_NAMES = {
+            "First", "Second", "Third", "Fourth", "Fifth"
+    };
+    private final String[] decadeIntentions = new String[DECADE_NAMES.length];
+    private boolean singleIntentionMode;
+    private String singleIntention = "";
 
 
 
@@ -92,9 +139,14 @@ public class RosaryManager {
 
 
 
-        daySpinner =
+        dayFilterContainer =
                 rootView.findViewById(
-                        R.id.daySpinner
+                        R.id.rosaryDayFilterContainer
+                );
+
+        dayFilterScrollView =
+                rootView.findViewById(
+                        R.id.rosaryDayFilterScrollView
                 );
 
 
@@ -133,6 +185,8 @@ public class RosaryManager {
                         R.id.prayerContent
                 );
 
+        decadeIntention = rootView.findViewById(R.id.decadeIntention);
+        loadDecadeIntentions();
 
 
         audioControlsLayout =
@@ -147,9 +201,10 @@ public class RosaryManager {
 
 
 
-        setupDaySpinner();
+        setupDaySelector();
 
         setupButtons();
+        setupIntentionsButton();
 
         setupAudioControls();
 
@@ -162,53 +217,184 @@ public class RosaryManager {
 
     }
 
-
-
-
-
-
-
-
-    private void setupDaySpinner(){
-
-
-
-        String[] days = {
-
-                "Sunday",
-                "Monday",
-                "Tuesday",
-                "Wednesday",
-                "Thursday",
-                "Friday",
-                "Saturday"
-
-        };
-
-
-
-        ArrayAdapter<String> adapter =
-                new ArrayAdapter<>(
-                        rootView.getContext(),
-                        android.R.layout.simple_spinner_item,
-                        days
-                );
-
-
-
-        adapter.setDropDownViewResource(
-                android.R.layout.simple_spinner_dropdown_item
+    private void loadDecadeIntentions() {
+        SharedPreferences preferences = rootView.getContext().getSharedPreferences(
+                INTENTIONS_PREFS_NAME,
+                Context.MODE_PRIVATE
         );
+        singleIntentionMode = preferences.getBoolean(KEY_SINGLE_INTENTION_MODE, false);
+        singleIntention = preferences.getString(KEY_SINGLE_INTENTION, "");
+        for (int index = 0; index < decadeIntentions.length; index++) {
+            decadeIntentions[index] = preferences.getString(
+                    "decade_" + index,
+                    ""
+            );
+        }
+    }
 
+    private void setupIntentionsButton() {
+        Button intentionsButton = rootView.findViewById(R.id.rosaryIntentionsButton);
+        intentionsButton.setContentDescription("Set Rosary prayer intentions");
+        intentionsButton.setOnClickListener(view -> showIntentionsDialog());
+    }
 
+    private void showIntentionsDialog() {
+        ScrollView scrollView = new ScrollView(rootView.getContext());
+        LinearLayout contentContainer = new LinearLayout(rootView.getContext());
+        contentContainer.setOrientation(LinearLayout.VERTICAL);
+        contentContainer.setPadding(dp(20), dp(8), dp(20), dp(8));
+        scrollView.addView(contentContainer);
 
-        daySpinner.setAdapter(
-                adapter
+        RadioGroup modeSelector = new RadioGroup(rootView.getContext());
+        modeSelector.setOrientation(LinearLayout.VERTICAL);
+        RadioButton singleModeButton = new RadioButton(rootView.getContext());
+        singleModeButton.setId(View.generateViewId());
+        singleModeButton.setText("One intention for the whole Rosary");
+        styleIntentionModeButton(singleModeButton);
+        RadioButton decadeModeButton = new RadioButton(rootView.getContext());
+        decadeModeButton.setId(View.generateViewId());
+        decadeModeButton.setText("A separate intention for each decade");
+        styleIntentionModeButton(decadeModeButton);
+        modeSelector.addView(singleModeButton);
+        modeSelector.addView(decadeModeButton);
+        contentContainer.addView(modeSelector);
+
+        LinearLayout singleIntentionContainer = new LinearLayout(rootView.getContext());
+        singleIntentionContainer.setOrientation(LinearLayout.VERTICAL);
+        EditText singleIntentionInput = new EditText(rootView.getContext());
+        singleIntentionInput.setHint("Rosary intention");
+        styleIntentionInput(singleIntentionInput);
+        singleIntentionInput.setSingleLine(false);
+        singleIntentionInput.setMinLines(1);
+        singleIntentionInput.setMaxLines(3);
+        singleIntentionInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        singleIntentionInput.setText(singleIntention);
+        singleIntentionContainer.addView(singleIntentionInput);
+        contentContainer.addView(singleIntentionContainer);
+
+        LinearLayout decadeIntentionsContainer = new LinearLayout(rootView.getContext());
+        decadeIntentionsContainer.setOrientation(LinearLayout.VERTICAL);
+        contentContainer.addView(decadeIntentionsContainer);
+
+        EditText[] intentionInputs = new EditText[DECADE_NAMES.length];
+        for (int index = 0; index < DECADE_NAMES.length; index++) {
+            EditText input = new EditText(rootView.getContext());
+            input.setHint(DECADE_NAMES[index] + " decade intention");
+            styleIntentionInput(input);
+            input.setSingleLine(false);
+            input.setMinLines(1);
+            input.setMaxLines(3);
+            input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                    | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                    | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+            input.setText(decadeIntentions[index]);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            params.bottomMargin = dp(8);
+            decadeIntentionsContainer.addView(input, params);
+            intentionInputs[index] = input;
+        }
+
+        int singleModeId = singleModeButton.getId();
+        modeSelector.setOnCheckedChangeListener((group, checkedId) -> {
+            boolean showSingleIntention = checkedId == singleModeId;
+            singleIntentionContainer.setVisibility(
+                    showSingleIntention ? View.VISIBLE : View.GONE
+            );
+            decadeIntentionsContainer.setVisibility(
+                    showSingleIntention ? View.GONE : View.VISIBLE
+            );
+        });
+        modeSelector.check(singleIntentionMode
+                ? singleModeButton.getId()
+                : decadeModeButton.getId());
+
+        AlertDialog intentionDialog = new AlertDialog.Builder(fragment.requireActivity())
+                .setTitle("Rosary Intentions")
+                .setMessage("Choose how you would like to offer your intentions.")
+                .setView(scrollView)
+                .setNeutralButton("Clear all", (dialog, which) -> {
+                    singleIntention = "";
+                    for (int index = 0; index < decadeIntentions.length; index++) {
+                        decadeIntentions[index] = "";
+                    }
+                    saveIntentions();
+                    updateStep();
+                })
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    singleIntentionMode = modeSelector.getCheckedRadioButtonId()
+                            == singleModeButton.getId();
+                    singleIntention = singleIntentionInput.getText().toString().trim();
+                    for (int index = 0; index < intentionInputs.length; index++) {
+                        decadeIntentions[index] =
+                                intentionInputs[index].getText().toString().trim();
+                    }
+                    saveIntentions();
+                    updateStep();
+                })
+                .create();
+        intentionDialog.show();
+        if (intentionDialog.getWindow() != null) {
+            intentionDialog.getWindow().setBackgroundDrawableResource(
+                    R.drawable.intention_dialog_background
+            );
+        }
+        TextView title = intentionDialog.findViewById(androidx.appcompat.R.id.alertTitle);
+        if (title != null) {
+            title.setTextColor(ContextCompat.getColor(rootView.getContext(), R.color.primary));
+        }
+        TextView message = intentionDialog.findViewById(android.R.id.message);
+        if (message != null) {
+            message.setTextColor(ContextCompat.getColor(rootView.getContext(), R.color.text_secondary));
+        }
+        int gold = ContextCompat.getColor(rootView.getContext(), R.color.primary_light);
+        intentionDialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(gold);
+        intentionDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(gold);
+        intentionDialog.getButton(AlertDialog.BUTTON_NEUTRAL).setTextColor(
+                ContextCompat.getColor(rootView.getContext(), R.color.text_secondary)
         );
+    }
+
+    private void styleIntentionModeButton(RadioButton button) {
+        button.setTextColor(ContextCompat.getColor(rootView.getContext(), R.color.text_primary));
+        button.setButtonTintList(ColorStateList.valueOf(
+                ContextCompat.getColor(rootView.getContext(), R.color.primary)
+        ));
+        button.setPadding(dp(4), dp(8), dp(4), dp(8));
+    }
+
+    private void styleIntentionInput(EditText input) {
+        input.setTextColor(ContextCompat.getColor(rootView.getContext(), R.color.text_primary));
+        input.setHintTextColor(ContextCompat.getColor(rootView.getContext(), R.color.text_secondary));
+        input.setBackgroundResource(R.drawable.count_input);
+        input.setPadding(dp(14), dp(10), dp(14), dp(10));
+    }
+
+    private void saveIntentions() {
+        SharedPreferences.Editor editor = rootView.getContext()
+                .getSharedPreferences(INTENTIONS_PREFS_NAME, Context.MODE_PRIVATE)
+                .edit();
+        editor.putBoolean(KEY_SINGLE_INTENTION_MODE, singleIntentionMode);
+        editor.putString(KEY_SINGLE_INTENTION, singleIntention);
+        for (int index = 0; index < decadeIntentions.length; index++) {
+            editor.putString("decade_" + index, decadeIntentions[index]);
+        }
+        editor.apply();
+    }
 
 
 
 
+
+
+
+
+    private void setupDaySelector(){
         Calendar calendar =
                 Calendar.getInstance();
 
@@ -219,60 +405,62 @@ public class RosaryManager {
 
 
 
-        daySpinner.setSelection(
-                selectedDayIndex
-        );
-
-
-
-
-
-        daySpinner.setOnItemSelectedListener(
-                new AdapterView.OnItemSelectedListener(){
-
-
-
-                    @Override
-                    public void onItemSelected(
-                            AdapterView<?> parent,
-                            View view,
-                            int position,
-                            long id
-                    ){
-
-
-                        selectedDayIndex =
-                                position;
-
-
-                        currentStep = 0;
-
-
-                        updateDayMystery();
-
-                        updateStep();
-
-
-                    }
-
-
-
-
-
-                    @Override
-                    public void onNothingSelected(
-                            AdapterView<?> parent
-                    ){
-
-                    }
-
-
-
+        dayFilterContainer.removeAllViews();
+        dayFilterButtons.clear();
+        for (int index = 0; index < rosaryDays.length; index++) {
+            final int dayIndex = index;
+            TextView dayButton = new TextView(rootView.getContext());
+            dayButton.setGravity(android.view.Gravity.CENTER);
+            dayButton.setMinWidth(dp(48));
+            dayButton.setMinHeight(dp(48));
+            dayButton.setPadding(dp(10), 0, dp(10), 0);
+            dayButton.setBackgroundResource(R.drawable.day_filter_chip);
+            dayButton.setText(rosaryDayLabels[index]);
+            dayButton.setTextSize(14);
+            dayButton.setTypeface(dayButton.getTypeface(), android.graphics.Typeface.BOLD);
+            dayButton.setOnClickListener(view -> {
+                if (selectedDayIndex != dayIndex) {
+                    selectedDayIndex = dayIndex;
+                    currentStep = 0;
+                    updateDayFilterButtons();
+                    updateDayMystery();
+                    updateStep();
                 }
-        );
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    dp(48)
+            );
+            if (index > 0) {
+                params.leftMargin = dp(6);
+            }
+            dayFilterContainer.addView(dayButton, params);
+            dayFilterButtons.add(dayButton);
+        }
+        updateDayFilterButtons();
+        dayFilterScrollView.post(() -> dayFilterScrollView.smoothScrollTo(
+                dayFilterButtons.get(selectedDayIndex).getLeft(),
+                0
+        ));
+    }
 
+    private void updateDayFilterButtons() {
+        for (int index = 0; index < dayFilterButtons.size(); index++) {
+            TextView button = dayFilterButtons.get(index);
+            boolean selected = index == selectedDayIndex;
+            button.setSelected(selected);
+            button.setTextColor(ContextCompat.getColor(
+                    rootView.getContext(),
+                    selected ? R.color.primary_light : R.color.text_secondary
+            ));
+            button.setContentDescription(
+                    rosaryDays[index] + (selected ? ", selected" : "")
+            );
+        }
+    }
 
-
+    private int dp(int value) {
+        return Math.round(value * rootView.getResources().getDisplayMetrics().density);
     }
 
 
@@ -305,6 +493,9 @@ public class RosaryManager {
                         R.id.resetButton
                 );
 
+        prevButton.setContentDescription("Go to the previous Rosary step");
+        nextButton.setContentDescription("Go to the next Rosary step");
+        resetButton.setContentDescription("Return to the first Rosary step");
 
 
         Button audioSettingsButton =
@@ -543,8 +734,12 @@ public class RosaryManager {
 
 
         stepTitle.setText(
-                "Step " + (currentStep + 1)
+                "STEP " + (currentStep + 1) + " OF " + RosaryData.STEPS.length
         );
+        rootView.findViewById(R.id.prevButton)
+                .setEnabled(currentStep > 0);
+        rootView.findViewById(R.id.nextButton)
+                .setEnabled(currentStep < RosaryData.STEPS.length - 1);
 
 
 
@@ -562,6 +757,41 @@ public class RosaryManager {
         mysteryImage.setVisibility(
                 View.GONE
         );
+        decadeIntention.setVisibility(View.GONE);
+
+        int decadeIndex = getDecadeIndexForStep(currentStep);
+        if (decadeIndex >= 0) {
+            String intention = singleIntentionMode
+                    ? singleIntention
+                    : decadeIntentions[decadeIndex];
+            if (!intention.isEmpty()) {
+                String label = "PRAYING FOR\n";
+                SpannableString displayText = new SpannableString(label + intention);
+                displayText.setSpan(
+                        new StyleSpan(android.graphics.Typeface.BOLD),
+                        0,
+                        label.length(),
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                );
+                displayText.setSpan(
+                        new RelativeSizeSpan(0.78f),
+                        0,
+                        label.length() - 1,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                );
+                displayText.setSpan(
+                        new ForegroundColorSpan(ContextCompat.getColor(
+                                rootView.getContext(),
+                                R.color.primary
+                        )),
+                        0,
+                        label.length() - 1,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                );
+                decadeIntention.setText(displayText);
+                decadeIntention.setVisibility(View.VISIBLE);
+            }
+        }
 
 
 
@@ -595,8 +825,6 @@ public class RosaryManager {
                         mysteries[mysteryIndex][1]
                 );
 
-
-
                 setImageResource(
                         mysteries[mysteryIndex][2]
                 );
@@ -620,6 +848,13 @@ public class RosaryManager {
 
 
 
+    }
+
+    private int getDecadeIndexForStep(int step) {
+        if (step < 5 || step > 29) {
+            return -1;
+        }
+        return (step - 5) / 5;
     }
 
 
@@ -744,6 +979,9 @@ public class RosaryManager {
 
         mysteryImage.setVisibility(
                 View.VISIBLE
+        );
+        mysteryImage.setContentDescription(
+                mysteryTitle.getText().toString() + " artwork"
         );
 
 

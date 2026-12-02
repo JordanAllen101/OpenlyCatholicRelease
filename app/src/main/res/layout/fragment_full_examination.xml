@@ -5,7 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="24dp"
+    android:padding="12dp"
     android:background="@color/background">
 
     <TextView
@@ -13,72 +13,105 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="Full Examination of Conscience"
-        android:textColor="@color/primary"
-        android:textSize="28sp"
-        android:textStyle="bold"
-        android:gravity="center"
-        android:layout_marginBottom="8dp"/>
+        android:textAppearance="@style/TextAppearance.OpenCatholic.ScreenTitle"
+        android:gravity="start"
+        android:layout_marginBottom="2dp"/>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="4dp"
+        android:text="Pray and examine your life in the light of Scripture. Select sins and note how often if you can."
+        android:textAppearance="@style/TextAppearance.OpenCatholic.ScreenSubtitle" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="2dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/examinationProgressLabel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/examinationProgressCount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="0 selected"
+            android:textColor="@color/primary_light"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/examinationProgressBar"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:indeterminate="false"
+        android:max="11"
+        android:progress="1"
+        android:progressBackgroundTint="@color/surface_variant"
+        android:progressTint="@color/primary" />
 
     <TextView
         android:id="@+id/commandmentTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
+        android:padding="12dp"
+        android:layout_marginTop="6dp"
         android:text="Category"
-        android:textColor="@color/primary"
-        android:textSize="20sp"
+        android:background="@drawable/reading_surface"
+        android:textColor="@color/primary_light"
+        android:textSize="17sp"
         android:textStyle="bold"/>
 
-    <ScrollView
+    <LinearLayout
+        android:id="@+id/questionsContainer"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="16dp">
-
-        <LinearLayout
-            android:id="@+id/questionsContainer"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"/>
-
-    </ScrollView>
-
-    <Button
-        style="@style/Widget.OpenCatholic.Button.Secondary"
-        android:id="@+id/addCustomSinButton"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="+ Add Custom Sin"
-        />
+        android:orientation="vertical"
+        android:paddingTop="4dp"/>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:gravity="center"
-        android:layout_marginTop="12dp">
+        android:gravity="center">
 
         <Button
-            style="@style/Widget.OpenCatholic.Button.Secondary"
+            style="@style/Widget.OpenCatholic.Button.CompactSecondary"
+            android:id="@+id/addCustomSinButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="+ Custom"
+            android:textSize="12sp" />
+
+        <Button
+            style="@style/Widget.OpenCatholic.Button.CompactSecondary"
             android:id="@+id/previousCommandmentButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginEnd="8dp"
             android:text="Previous"
-            />
+            android:textSize="12sp" />
 
         <Button
-            style="@style/Widget.OpenCatholic.Button.Primary"
+            style="@style/Widget.OpenCatholic.Button.CompactPrimary"
             android:id="@+id/nextCommandmentButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="8dp"
             android:text="Next"
-            />
-
+            android:textSize="12sp" />
     </LinearLayout>
 
 </LinearLayout>

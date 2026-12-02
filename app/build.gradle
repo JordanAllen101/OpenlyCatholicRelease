@@ -29,9 +29,9 @@ android {
 
         targetSdk 33
 
-        versionCode 5
+        versionCode 13
 
-        versionName "1.0.4"
+        versionName "1.0.12"
 
         archivesBaseName = "OpenlyCatholic"
 
@@ -59,6 +59,7 @@ android {
 
 dependencies {
 
+    testImplementation 'junit:junit:4.13.2'
 
     implementation 'androidx.appcompat:appcompat:1.6.1'
 

@@ -4,9 +4,9 @@ package com.openlycatholic.app.missal;
 import android.text.NoCopySpan;
 import android.text.SpannableString;
 import android.text.Spanned;
-import android.util.Log;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
+import android.util.Log;
 import android.view.View;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -34,10 +34,6 @@ public class MissalManager {
     private volatile boolean active = true;
     private WebView readingsWebView;
     private int httpErrorCode;
-
-
-    private JSONObject missal;
-
 
 
     private TextView dailyReadingsTitle;
@@ -148,209 +144,25 @@ public class MissalManager {
 
 
 
-        loadMissal();
-
-    }
-
-
-
-
-
-
-    private void loadMissal(){
-
-
+        hideReadingSections();
+        dailyReadingsTitle.setText("Loading today's readings from USCCB...");
         loadLiveReadings();
 
-
-        String json =
-                MissalLoader.load(
-                        rootView.getContext(),
-                        "missal.json"
-                );
-
-
-
-        try {
-
-
-            if(json == null){
-
-
-                dailyReadingsTitle.setText(
-                        "Could not load missal.json"
-                );
-
-
-                return;
-
-            }
-
-
-
-            missal =
-                    new JSONObject(json);
-
-
-
-            loadTodaysReadings();
-
-
-
-        }
-        catch(Exception e){
-
-
-            dailyReadingsTitle.setText(
-                    "Missal loading error"
-            );
-
-
-        }
-
-
     }
 
-
-
-
-
-
-
-    private void loadTodaysReadings(){
-
-
-        try {
-
-
-            JSONObject data =
-                    missal.getJSONObject(
-                            "data"
-                    );
-
-
-            String key =
-                    LiturgicalCalendar.getMonthDayKey();
-
-
-
-            if(!data.has(key)){
-
-
-                dailyReadingsTitle.setText(
-                        "No readings found for " + key
-                );
-
-
-                return;
-
-
-            }
-
-
-
-            JSONObject day =
-                    data.getJSONObject(
-                            key
-                    );
-
-
-
-            JSONObject mass;
-
-
-
-            if(LiturgicalCalendar.isSunday()){
-
-
-                JSONObject sunday =
-                        day.getJSONObject(
-                                "Sunday"
-                        );
-
-
-                JSONObject cycle =
-                        sunday.getJSONObject(
-                                LiturgicalCalendar.getSundayCycle()
-                        );
-
-
-
-                mass =
-                        cycle.getJSONObject(
-                                "readings"
-                        )
-                        .getJSONObject(
-                                "Mass"
-                        );
-
-
-
-                dailyReadingsTitle.setText(
-                        cycle.optString(
-                                "title",
-                                "Sunday Mass"
-                        )
-                );
-
-
-            }
-            else{
-
-
-                JSONObject weekday =
-                        day.getJSONObject(
-                                "Weekday"
-                        );
-
-
-                JSONObject cycle =
-                        weekday.getJSONObject(
-                                LiturgicalCalendar.getWeekdayCycle()
-                        );
-
-
-
-                mass =
-                        cycle.getJSONObject(
-                                "readings"
-                        )
-                        .getJSONObject(
-                                "Mass"
-                        );
-
-
-
-                dailyReadingsTitle.setText(
-                        cycle.optString(
-                                "title",
-                                "Weekday Mass"
-                        )
-                );
-
-
-            }
-
-
-
-            displayReadings(
-                    mass
-            );
-
-
-        }
-        catch(Exception e){
-
-
-            dailyReadingsTitle.setText(
-                    "Error loading readings"
-            );
-
-
-        }
-
-
+    private void hideReadingSections() {
+        firstReadingTitle.setVisibility(View.GONE);
+        firstReadingContent.setVisibility(View.GONE);
+        psalmTitle.setVisibility(View.GONE);
+        psalmContent.setVisibility(View.GONE);
+        secondReadingTitle.setVisibility(View.GONE);
+        secondReadingContent.setVisibility(View.GONE);
+        alleluiaTitle.setVisibility(View.GONE);
+        alleluiaContent.setVisibility(View.GONE);
+        gospelTitle.setVisibility(View.GONE);
+        gospelContent.setVisibility(View.GONE);
     }
+
     private void displayReadings(
             JSONObject mass
     )
@@ -432,7 +244,7 @@ public class MissalManager {
                     WebResourceError error
             ) {
                 if (request.isForMainFrame()) {
-                    showSavedReadingsStatus("network error");
+                    showReadingsError("Network error");
                 }
             }
 
@@ -442,20 +254,20 @@ public class MissalManager {
                     return;
                 }
                 if (httpErrorCode >= 400) {
-                    showSavedReadingsStatus("HTTP " + httpErrorCode);
+                    showReadingsError("USCCB returned HTTP " + httpErrorCode);
                     return;
                 }
                 view.evaluateJavascript(
                         "(function(){"
-                                + "var sections=Array.from(document.querySelectorAll('main .innerblock'))"
-                                + ".map(function(section){"
-                                + "var heading=section.querySelector('.content-header h3.name');"
-                                + "var address=section.querySelector('.content-header .address a');"
-                                + "var paragraphs=Array.from(section.querySelectorAll('.content-body p'));"
+                                + "var sections=Array.from(document.querySelectorAll("
+                                + "'main .content-header')).map(function(header){"
+                                + "var heading=header.querySelector('h2,h3,h4');"
+                                + "var address=header.querySelector('.address');"
+                                + "var content=header.nextElementSibling;"
+                                + "var text=content?content.innerText.trim():'';"
                                 + "return {heading:heading?heading.innerText.trim():'',"
                                 + "reference:address?address.innerText.trim():'',"
-                                + "text:paragraphs.map(function(p){return p.innerText.trim()})"
-                                + ".filter(Boolean).join('\\n\\n')};});"
+                                + "text:text};});"
                                 + "var title=document.querySelector('main h2');"
                                 + "return JSON.stringify({title:title?title.innerText.trim():'Daily Readings',"
                                 + "sections:sections});"
@@ -487,15 +299,11 @@ public class MissalManager {
             dailyReadingsTitle.setText(readings.title);
             displayReadings(readings.mass);
         } catch (IOException | org.json.JSONException | IllegalArgumentException exception) {
-            Log.w(TAG, "Unable to parse the USCCB page; keeping the saved readings.", exception);
-            showSavedReadingsStatus(
-                    httpErrorCode >= 400
-                            ? "HTTP " + httpErrorCode
-                            : getErrorMessage(exception)
-            );
+            Log.w(TAG, "Unable to parse readings from USCCB.", exception);
+            showReadingsError("Could not read USCCB data: " + getErrorMessage(exception));
         } catch (Exception exception) {
             Log.e(TAG, "Unable to display the USCCB readings.", exception);
-            showSavedReadingsStatus("display error");
+            showReadingsError("Could not display the readings");
         }
     }
 
@@ -507,14 +315,9 @@ public class MissalManager {
         return message.replace('\n', ' ').trim();
     }
 
-    private void showSavedReadingsStatus(String reason) {
+    private void showReadingsError(String reason) {
         if (active) {
-            dailyReadingsTitle.setText(
-                    dailyReadingsTitle.getText()
-                            + "\nUSCCB unavailable ("
-                            + reason
-                            + "); showing saved readings."
-            );
+            dailyReadingsTitle.setText("Unable to load readings from USCCB: " + reason);
         }
     }
 

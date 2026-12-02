@@ -6,16 +6,59 @@ import org.json.JSONObject;
 
 import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 final class MassTimesClient {
 
     private static final double SEARCH_RADIUS_MILES = 100.0;
+    private static final Pattern DAY_TOKEN_PATTERN = Pattern.compile(
+            "\\b(mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|"
+                    + "thu(?:r(?:s(?:day)?)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)\\b"
+    );
 
     private MassTimesClient() {
+    }
+
+    enum ServiceFilter {
+        MASS_ONLY("Mass only", 1),
+        CONFESSION_ONLY("Confession only", 2),
+        ALL_SERVICES("All services", 3);
+
+        final String label;
+        final int preferenceValue;
+
+        ServiceFilter(String label, int preferenceValue) {
+            this.label = label;
+            this.preferenceValue = preferenceValue;
+        }
+
+        static ServiceFilter fromPreference(int value) {
+            for (ServiceFilter filter : values()) {
+                if (filter.preferenceValue == value) {
+                    return filter;
+                }
+            }
+            return ALL_SERVICES;
+        }
+
+        boolean includes(String serviceType) {
+            switch (this) {
+                case MASS_ONLY:
+                    return "Mass".equals(serviceType);
+                case CONFESSION_ONLY:
+                    return "Confession".equals(serviceType);
+                case ALL_SERVICES:
+                    return true;
+                default:
+                    throw new IllegalStateException("Unknown service filter: " + this);
+            }
+        }
     }
 
     static List<Church> parseNearby(String response, double latitude, double longitude)
@@ -44,6 +87,7 @@ final class MassTimesClient {
 
     private static Church parseChurch(JSONObject json) throws JSONException {
         Church church = new Church();
+        church.id = readString(json, "id", "");
         church.name = readString(json, "name", "Catholic church");
         church.type = readString(json, "church_type_name", "");
         church.city = readString(json, "church_address_city_name", "");
@@ -63,7 +107,7 @@ final class MassTimesClient {
                 JSONObject service = services.getJSONObject(index);
                 String kind = service.optString("service_typename", "").trim();
                 String scheduleType = getScheduleType(kind);
-                if (scheduleType == null) {
+                if (scheduleType.isEmpty()) {
                     continue;
                 }
 
@@ -90,7 +134,109 @@ final class MassTimesClient {
             case "Adorations":
                 return "Adoration";
             default:
-                return null;
+                return serviceType;
+        }
+    }
+
+    static boolean occursOnDay(String scheduledDays, String selectedDay) {
+        if (scheduledDays == null || selectedDay == null || selectedDay.trim().isEmpty()) {
+            return false;
+        }
+        int selectedIndex = dayIndex(selectedDay);
+        if (selectedIndex < 0) {
+            return false;
+        }
+
+        String normalized = scheduledDays.toLowerCase(Locale.US)
+                .replace('\u2013', '-')
+                .replace('\u2014', '-')
+                .replace('.', ' ')
+                .trim();
+        if (normalized.isEmpty()) {
+            return false;
+        }
+        if (normalized.contains("daily")
+                || normalized.contains("every day")
+                || normalized.contains("all days")) {
+            return true;
+        }
+        if (normalized.contains("weekend")) {
+            return selectedIndex == 5 || selectedIndex == 6;
+        }
+        if (normalized.contains("week day") || normalized.contains("weekday")) {
+            return selectedIndex >= 0 && selectedIndex <= 4;
+        }
+
+        Matcher matcher = DAY_TOKEN_PATTERN.matcher(normalized);
+        List<Integer> matchedDays = new ArrayList<>();
+        List<Integer> tokenStarts = new ArrayList<>();
+        List<Integer> tokenEnds = new ArrayList<>();
+        while (matcher.find()) {
+            int index = dayIndex(matcher.group(1));
+            if (index >= 0) {
+                matchedDays.add(index);
+                tokenStarts.add(matcher.start());
+                tokenEnds.add(matcher.end());
+                if (index == selectedIndex) {
+                    return true;
+                }
+            }
+        }
+
+        for (int index = 0; index + 1 < matchedDays.size(); index++) {
+            String between = normalized.substring(tokenEnds.get(index), tokenStarts.get(index + 1));
+            if (between.matches("\\s*(?:-|to|through|until)\\s*")
+                    && isDayInRange(selectedIndex, matchedDays.get(index),
+                    matchedDays.get(index + 1))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isDayInRange(int selected, int first, int last) {
+        int current = first;
+        for (int count = 0; count < 7; count++) {
+            if (current == selected) {
+                return true;
+            }
+            if (current == last) {
+                return false;
+            }
+            current = (current + 1) % 7;
+        }
+        return false;
+    }
+
+    private static int dayIndex(String day) {
+        String normalized = day.toLowerCase(Locale.US).trim();
+        switch (normalized) {
+            case "monday":
+            case "mon":
+                return 0;
+            case "tuesday":
+            case "tue":
+            case "tues":
+                return 1;
+            case "wednesday":
+            case "wed":
+                return 2;
+            case "thursday":
+            case "thu":
+            case "thur":
+            case "thurs":
+                return 3;
+            case "friday":
+            case "fri":
+                return 4;
+            case "saturday":
+            case "sat":
+                return 5;
+            case "sunday":
+            case "sun":
+                return 6;
+            default:
+                return -1;
         }
     }
 
@@ -139,6 +285,7 @@ final class MassTimesClient {
     }
 
     static final class Church {
+        String id;
         String name;
         String type;
         String city;

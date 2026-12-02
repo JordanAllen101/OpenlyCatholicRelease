@@ -27,7 +27,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
             android:textColor="@color/text_primary"
-            android:textSize="16sp"/>
+            android:textSize="16sp"
+            android:lineSpacingExtra="4dp"/>
 
         <TextView
             android:id="@+id/confessionGuideText"
@@ -120,23 +121,25 @@ I firmly resolve, with the help of Your grace, to sin no more and to avoid the n
 Amen."/>
 
         <Button
-            style="@style/Widget.OpenCatholic.Button.Primary"
+            style="@style/Widget.OpenCatholic.Button.CompactPrimary"
             android:id="@+id/saveConfessionButton"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
             android:layout_marginTop="30dp"
             android:text="Save Confession Record"
-            android:textSize="16sp"
+            android:textSize="14sp"
             />
 
         <Button
-            style="@style/Widget.OpenCatholic.Button.Secondary"
+            style="@style/Widget.OpenCatholic.Button.CompactSecondary"
             android:id="@+id/editConfessionButton"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
             android:layout_marginTop="10dp"
             android:text="Edit Confession"
-            android:textSize="16sp"
+            android:textSize="14sp"
             android:visibility="gone"/>
 
     </LinearLayout>

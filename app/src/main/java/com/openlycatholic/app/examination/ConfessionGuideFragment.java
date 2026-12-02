@@ -135,7 +135,7 @@ public class ConfessionGuideFragment extends Fragment {
 
     private String buildSinList() {
         StringBuilder builder = new StringBuilder();
-        builder.append("The sins I am confessing:\n\n");
+        builder.append("These are my sins:\n\n");
 
         for (String sin : sins) {
             String displaySin = sin;

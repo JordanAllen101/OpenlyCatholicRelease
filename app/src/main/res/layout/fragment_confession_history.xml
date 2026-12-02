@@ -1,38 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
-
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/background"
     android:orientation="vertical"
-    android:padding="24dp"
-    android:background="@color/background">
+    android:padding="18dp">
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
         android:text="Confession History"
-        android:textColor="@color/primary"
-        android:textSize="28sp"
-        android:textStyle="bold"
-        android:gravity="center"
-        android:layout_marginBottom="8dp"/>
+        android:textAppearance="@style/TextAppearance.OpenCatholic.ScreenTitle" />
 
-    <Button
-        style="@style/Widget.OpenCatholic.Button.Secondary"
-        android:id="@+id/clearConfessionHistoryButton"
+    <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="Clear All Confession History"
-        android:textSize="16sp"
-        />
+        android:layout_marginTop="6dp"
+        android:text="Tap a record to review it. Long-press to delete."
+        android:textAppearance="@style/TextAppearance.OpenCatholic.ScreenSubtitle" />
 
-    <ListView
-        android:id="@+id/confessionHistoryList"
+    <Button
+        android:id="@+id/clearConfessionHistoryButton"
+        style="@style/Widget.OpenCatholic.Button.Destructive"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="14dp"
+        android:text="Clear All Confession History"
+        android:textSize="14sp" />
+
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:layout_marginTop="16dp"/>
+        android:layout_marginTop="14dp"
+        android:layout_weight="1">
 
+        <ListView
+            android:id="@+id/confessionHistoryList"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="@android:color/transparent"
+            android:dividerHeight="10dp"
+            android:listSelector="?android:attr/selectableItemBackground"
+            android:scrollbars="vertical" />
+
+        <TextView
+            android:id="@+id/confessionHistoryEmpty"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@drawable/reading_surface"
+            android:gravity="center"
+            android:padding="20dp"
+            android:text="No confession records saved yet."
+            android:textAppearance="@style/TextAppearance.OpenCatholic.ScreenSubtitle" />
+    </FrameLayout>
 </LinearLayout>

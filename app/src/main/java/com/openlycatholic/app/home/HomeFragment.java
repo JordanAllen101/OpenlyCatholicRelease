@@ -32,6 +32,18 @@ public class HomeFragment extends Fragment {
                         .addToBackStack(null)
                         .commit()
         );
+        view.findViewById(R.id.homeRosaryCard).setOnClickListener(
+                v -> requireActivity().findViewById(R.id.navRosary).performClick()
+        );
+        view.findViewById(R.id.homeMissalCard).setOnClickListener(
+                v -> requireActivity().findViewById(R.id.navMissal).performClick()
+        );
+        view.findViewById(R.id.homeExaminationCard).setOnClickListener(
+                v -> requireActivity().findViewById(R.id.navExamination).performClick()
+        );
+        view.findViewById(R.id.homeParishesCard).setOnClickListener(
+                v -> requireActivity().findViewById(R.id.navChurches).performClick()
+        );
         return view;
     }
 }

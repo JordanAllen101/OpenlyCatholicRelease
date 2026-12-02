@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.location.Location;
 import android.location.LocationListener;
@@ -14,9 +15,14 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.LayoutInflater;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.TextView;
@@ -39,9 +45,12 @@ import org.json.JSONObject;
 import org.json.JSONTokener;
 
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -51,7 +60,10 @@ public class NearbyChurchesFragment extends Fragment {
     private static final int LOCATION_PERMISSION_REQUEST = 4102;
     private static final long LOCATION_TIMEOUT_MS = 20000L;
     private static final long MASSTIMES_TIMEOUT_MS = 35000L;
-    private static final int DEFAULT_RADIUS_MILES = 50;
+    private static final int SEARCH_RADIUS_MILES = 50;
+    private static final String SERVICE_FILTER_PREFERENCES = "nearby_parish_preferences";
+    private static final String SERVICE_FILTER_KEY = "service_filter";
+    private static final String FAVORITE_PARISHES_KEY = "favorite_parishes";
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService networkExecutor = Executors.newSingleThreadExecutor();
@@ -60,14 +72,24 @@ public class NearbyChurchesFragment extends Fragment {
     private Runnable locationTimeout;
     private Runnable massTimesTimeout;
     private Button searchButton;
-    private Button distanceButton;
+    private EditText parishSearchInput;
+    private HorizontalScrollView dayFilterScrollView;
+    private LinearLayout dayFilterContainer;
+    private final List<TextView> dayFilterButtons = new ArrayList<>();
+    private View serviceFilterButton;
+    private TextView serviceFilterLabel;
     private TextView statusView;
     private LinearLayout resultsContainer;
     private WebView massTimesWebView;
     private boolean searchInProgress;
     private boolean massTimesPageReady;
-    private int searchRadiusMiles = DEFAULT_RADIUS_MILES;
     private List<MassTimesClient.Church> nearbyParishes = Collections.emptyList();
+    private String selectedDay;
+    private String parishSearchQuery = "";
+    private MassTimesClient.ServiceFilter selectedServiceFilter =
+            MassTimesClient.ServiceFilter.ALL_SERVICES;
+    private final Set<String> favoriteParishKeys = new LinkedHashSet<>();
+    private boolean hasLoadedParishes;
     private double pendingLatitude;
     private double pendingLongitude;
 
@@ -80,13 +102,18 @@ public class NearbyChurchesFragment extends Fragment {
     ) {
         View view = inflater.inflate(R.layout.fragment_nearby_churches, container, false);
         searchButton = view.findViewById(R.id.useLocationButton);
-        distanceButton = view.findViewById(R.id.distanceButton);
+        parishSearchInput = view.findViewById(R.id.parishSearchInput);
+        dayFilterScrollView = view.findViewById(R.id.dayFilterScrollView);
+        dayFilterContainer = view.findViewById(R.id.dayFilterContainer);
+        serviceFilterButton = view.findViewById(R.id.serviceFilterButton);
+        serviceFilterLabel = view.findViewById(R.id.serviceFilterLabel);
         statusView = view.findViewById(R.id.locationStatus);
         resultsContainer = view.findViewById(R.id.churchResults);
         massTimesWebView = view.findViewById(R.id.massTimesWebView);
+        loadFavoriteParishes();
         searchButton.setOnClickListener(ignored -> beginSearch());
-        updateDistanceButton();
-        distanceButton.setOnClickListener(this::showDistanceOptions);
+        setupDayFilter();
+        setupServiceFilter();
         boolean hasPermission = hasLocationPermission();
         searchButton.setVisibility(hasPermission ? View.GONE : View.VISIBLE);
         if (!hasPermission) {
@@ -99,25 +126,179 @@ public class NearbyChurchesFragment extends Fragment {
         return view;
     }
 
-    private void updateDistanceButton() {
-        if (distanceButton != null) {
-            distanceButton.setText("Within " + searchRadiusMiles + " miles");
+    private void setupDayFilter() {
+        String[] days = {
+                "Monday", "Tuesday", "Wednesday", "Thursday",
+                "Friday", "Saturday", "Sunday"
+        };
+        int todayIndex = (Calendar.getInstance().get(Calendar.DAY_OF_WEEK) + 5) % 7;
+        selectedDay = days[todayIndex];
+        dayFilterContainer.removeAllViews();
+        dayFilterButtons.clear();
+        String[] labels = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+        for (int index = 0; index < days.length; index++) {
+            final String day = days[index];
+            TextView dayButton = new TextView(requireContext());
+            dayButton.setGravity(android.view.Gravity.CENTER);
+            dayButton.setMinHeight(dp(44));
+            dayButton.setMinWidth(dp(48));
+            dayButton.setPadding(dp(10), 0, dp(10), 0);
+            dayButton.setBackgroundResource(R.drawable.day_filter_chip);
+            dayButton.setText(labels[index]);
+            dayButton.setTextSize(14);
+            dayButton.setOnClickListener(ignored -> {
+                if (!day.equals(selectedDay)) {
+                    selectedDay = day;
+                    updateDayFilterButtons(days);
+                    if (hasLoadedParishes) {
+                        renderParishes();
+                    }
+                }
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            if (index > 0) {
+                params.leftMargin = dp(6);
+            }
+            dayFilterContainer.addView(dayButton, params);
+            dayFilterButtons.add(dayButton);
+        }
+        updateDayFilterButtons(days);
+        dayFilterScrollView.post(() -> dayFilterScrollView.smoothScrollTo(
+                dayFilterButtons.get(todayIndex).getLeft(),
+                0
+        ));
+        parishSearchInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence text, int start, int before, int count) {
+                parishSearchQuery = text.toString().trim().toLowerCase(Locale.US);
+                if (hasLoadedParishes) {
+                    renderParishes();
+                }
+            }
+
+            @Override
+            public void afterTextChanged(Editable editable) {
+            }
+        });
+    }
+
+    private void updateDayFilterButtons(String[] days) {
+        for (int index = 0; index < dayFilterButtons.size(); index++) {
+            TextView button = dayFilterButtons.get(index);
+            boolean selected = days[index].equals(selectedDay);
+            button.setSelected(selected);
+            button.setTextColor(ContextCompat.getColor(
+                    requireContext(),
+                    selected ? R.color.primary_light : R.color.text_secondary
+            ));
+            button.setContentDescription(days[index] + (selected ? ", selected" : ""));
         }
     }
 
-    private void showDistanceOptions(View anchor) {
-        PopupMenu menu = new PopupMenu(requireContext(), anchor);
-        menu.getMenu().add(0, 50, 0, "Within 50 miles");
-        menu.getMenu().add(0, 100, 1, "Within 100 miles");
-        menu.setOnMenuItemClickListener(item -> {
-            searchRadiusMiles = item.getItemId();
-            updateDistanceButton();
-            if (!nearbyParishes.isEmpty()) {
-                showResults(nearbyParishes);
+    private void setupServiceFilter() {
+        serviceFilterButton.setSelected(true);
+        SharedPreferences preferences = requireContext().getSharedPreferences(
+                SERVICE_FILTER_PREFERENCES,
+                Context.MODE_PRIVATE
+        );
+        selectedServiceFilter = MassTimesClient.ServiceFilter.fromPreference(
+                preferences.getInt(
+                        SERVICE_FILTER_KEY,
+                        MassTimesClient.ServiceFilter.ALL_SERVICES.preferenceValue
+                )
+        );
+        updateServiceFilterButton();
+        serviceFilterButton.setOnClickListener(view -> {
+            PopupMenu popup = new PopupMenu(requireContext(), serviceFilterButton);
+            MassTimesClient.ServiceFilter[] filters = MassTimesClient.ServiceFilter.values();
+            for (int index = 0; index < filters.length; index++) {
+                popup.getMenu().add(
+                        0,
+                        filters[index].preferenceValue,
+                        index,
+                        filters[index].label
+                );
             }
-            return true;
+            popup.setOnMenuItemClickListener(item -> onServiceFilterSelected(item, preferences));
+            popup.show();
         });
-        menu.show();
+    }
+
+    private boolean onServiceFilterSelected(
+            MenuItem item,
+            SharedPreferences preferences
+    ) {
+        selectedServiceFilter = MassTimesClient.ServiceFilter.fromPreference(item.getItemId());
+        preferences.edit()
+                .putInt(SERVICE_FILTER_KEY, selectedServiceFilter.preferenceValue)
+                .apply();
+        updateServiceFilterButton();
+        if (hasLoadedParishes) {
+            renderParishes();
+        }
+        return true;
+    }
+
+    private void updateServiceFilterButton() {
+        serviceFilterLabel.setText(selectedServiceFilter.label);
+        serviceFilterButton.setContentDescription(
+                "Filter services, currently " + selectedServiceFilter.label
+        );
+    }
+
+    private void loadFavoriteParishes() {
+        Set<String> savedFavorites = requireContext().getSharedPreferences(
+                SERVICE_FILTER_PREFERENCES,
+                Context.MODE_PRIVATE
+        ).getStringSet(FAVORITE_PARISHES_KEY, Collections.emptySet());
+        favoriteParishKeys.clear();
+        if (savedFavorites != null) {
+            favoriteParishKeys.addAll(savedFavorites);
+        }
+    }
+
+    private void toggleFavorite(MassTimesClient.Church church) {
+        String favoriteKey = getFavoriteParishKey(church);
+        if (!favoriteParishKeys.add(favoriteKey)) {
+            favoriteParishKeys.remove(favoriteKey);
+        }
+        requireContext().getSharedPreferences(
+                SERVICE_FILTER_PREFERENCES,
+                Context.MODE_PRIVATE
+        ).edit()
+                .putStringSet(FAVORITE_PARISHES_KEY, new LinkedHashSet<>(favoriteParishKeys))
+                .apply();
+        renderParishes();
+    }
+
+    private String getFavoriteParishKey(MassTimesClient.Church church) {
+        if (church.id != null && !church.id.trim().isEmpty()) {
+            return "id:" + church.id.trim();
+        }
+        String location = joinNonEmpty("|",
+                church.streetAddress,
+                church.city,
+                church.region,
+                church.postalCode,
+                church.country);
+        if (location.isEmpty()) {
+            location = String.format(Locale.ROOT, "%.6f|%.6f",
+                    church.latitude, church.longitude);
+        }
+        return "details:" + normalizeFavoritePart(church.name) + "|" + normalizeFavoritePart(
+                location
+        );
+    }
+
+    private String normalizeFavoritePart(String value) {
+        return value == null ? "" : value.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
     private void prepareMassTimesPage() {
@@ -224,6 +405,7 @@ public class NearbyChurchesFragment extends Fragment {
         statusView.setText("Loading nearby parishes…");
         resultsContainer.removeAllViews();
         nearbyParishes = Collections.emptyList();
+        hasLoadedParishes = false;
 
         Location recentLocation = getRecentLocation(providers);
         if (recentLocation != null) {
@@ -414,6 +596,7 @@ public class NearbyChurchesFragment extends Fragment {
         searchButton.setEnabled(true);
         clearMassTimesTimeout();
         nearbyParishes = new ArrayList<>(churches);
+        hasLoadedParishes = true;
         pendingLatitude = Double.NaN;
         pendingLongitude = Double.NaN;
         renderParishes();
@@ -423,32 +606,74 @@ public class NearbyChurchesFragment extends Fragment {
         if (resultsContainer == null) {
             return;
         }
-        List<MassTimesClient.Church> churches = new ArrayList<>();
+        List<FilteredParish> parishes = new ArrayList<>();
         for (MassTimesClient.Church church : nearbyParishes) {
-            if (church.distanceMiles <= searchRadiusMiles) {
-                churches.add(church);
+            if (church.distanceMiles > SEARCH_RADIUS_MILES) {
+                continue;
+            }
+            if (!matchesParishSearch(church)) {
+                continue;
+            }
+            List<MassTimesClient.Schedule> schedules = new ArrayList<>();
+            for (MassTimesClient.Schedule schedule : church.schedules) {
+                if (selectedServiceFilter.includes(schedule.type)
+                        && MassTimesClient.occursOnDay(schedule.day, selectedDay)) {
+                    schedules.add(schedule);
+                }
+            }
+            if (!schedules.isEmpty()) {
+                parishes.add(new FilteredParish(church, schedules));
             }
         }
         resultsContainer.removeAllViews();
-        if (churches.isEmpty()) {
-            statusView.setText("No parishes with listed schedules were found within "
-                    + searchRadiusMiles + " miles.");
+        if (parishes.isEmpty()) {
+            if (!parishSearchQuery.isEmpty()) {
+                statusView.setText("No parish services match your search and filters.");
+            } else {
+                statusView.setText("No parish services are scheduled for " + selectedDay
+                        + " within " + SEARCH_RADIUS_MILES + " miles.");
+            }
             return;
         }
-        Collections.sort(churches,
-                (left, right) -> Double.compare(left.distanceMiles, right.distanceMiles));
+        Collections.sort(parishes, (left, right) -> {
+            boolean leftIsFavorite = favoriteParishKeys.contains(
+                    getFavoriteParishKey(left.church)
+            );
+            boolean rightIsFavorite = favoriteParishKeys.contains(
+                    getFavoriteParishKey(right.church)
+            );
+            if (leftIsFavorite != rightIsFavorite) {
+                return leftIsFavorite ? -1 : 1;
+            }
+            return Double.compare(left.church.distanceMiles, right.church.distanceMiles);
+        });
         statusView.setText("Confirm schedules with parish.");
-        for (MassTimesClient.Church church : churches) {
-            resultsContainer.addView(createChurchCard(church));
+        for (FilteredParish parish : parishes) {
+            resultsContainer.addView(createChurchCard(parish.church, parish.schedules));
         }
     }
 
-    private View createChurchCard(MassTimesClient.Church church) {
+    private boolean matchesParishSearch(MassTimesClient.Church church) {
+        return ParishSearchMatcher.matches(
+                parishSearchQuery,
+                church.name,
+                church.streetAddress,
+                church.city,
+                church.region,
+                church.postalCode,
+                church.country
+        );
+    }
+
+    private View createChurchCard(
+            MassTimesClient.Church church,
+            List<MassTimesClient.Schedule> schedules
+    ) {
         Context context = requireContext();
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(14), dp(16), dp(14));
-        card.setBackgroundResource(R.drawable.button_secondary);
+        card.setPadding(dp(14), dp(12), dp(14), dp(12));
+        card.setBackgroundResource(R.drawable.parish_schedule_surface);
         LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -456,7 +681,43 @@ public class NearbyChurchesFragment extends Fragment {
         cardParams.bottomMargin = dp(12);
         card.setLayoutParams(cardParams);
 
-        addText(card, church.name, 18, R.color.primary, true);
+        LinearLayout heading = new LinearLayout(context);
+        heading.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        heading.setOrientation(LinearLayout.HORIZONTAL);
+        card.addView(heading, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        TextView name = new TextView(context);
+        name.setText(church.name);
+        name.setTextSize(18);
+        name.setTextColor(ContextCompat.getColor(context, R.color.primary));
+        name.setTypeface(name.getTypeface(), android.graphics.Typeface.BOLD);
+        name.setLineSpacing(dp(2), 1f);
+        heading.addView(name, new LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f
+        ));
+        boolean isFavorite = favoriteParishKeys.contains(getFavoriteParishKey(church));
+        Button favoriteButton = new Button(context);
+        favoriteButton.setBackgroundResource(R.drawable.button_parish_action);
+        favoriteButton.setMinWidth(dp(44));
+        favoriteButton.setMinHeight(dp(44));
+        favoriteButton.setPadding(0, 0, 0, 0);
+        favoriteButton.setText(isFavorite ? "★" : "☆");
+        favoriteButton.setTextSize(22);
+        favoriteButton.setTextColor(ContextCompat.getColor(
+                context,
+                isFavorite ? R.color.primary_light : R.color.text_secondary
+        ));
+        favoriteButton.setSelected(isFavorite);
+        favoriteButton.setContentDescription(
+                (isFavorite ? "Remove " : "Add ") + church.name + " "
+                        + (isFavorite ? "from" : "to") + " favorites"
+        );
+        favoriteButton.setOnClickListener(ignored -> toggleFavorite(church));
+        heading.addView(favoriteButton);
         String distance = Double.isNaN(church.distanceMiles)
                 ? ""
                 : String.format(Locale.getDefault(), "%.1f mi", church.distanceMiles);
@@ -467,18 +728,24 @@ public class NearbyChurchesFragment extends Fragment {
                     false);
         }
 
-        for (String category : new String[]{"Mass", "Confession", "Adoration"}) {
-            List<String> entries = getScheduleEntries(church, category);
+        Set<String> serviceTypes = new LinkedHashSet<>();
+        serviceTypes.add("Mass");
+        serviceTypes.add("Confession");
+        serviceTypes.add("Adoration");
+        for (MassTimesClient.Schedule schedule : schedules) {
+            serviceTypes.add(schedule.type);
+        }
+        boolean hasAddedServiceGroup = false;
+        for (String serviceType : serviceTypes) {
+            List<String> entries = getScheduleEntries(schedules, serviceType);
             if (!entries.isEmpty()) {
-                addText(card, category, 15, R.color.primary_light, true);
+                addDivider(card, hasAddedServiceGroup ? 10 : 6);
+                addText(card, serviceType, 15, R.color.primary_light, true);
                 for (String entry : entries) {
                     addText(card, entry, 14, R.color.text_primary, false);
                 }
+                hasAddedServiceGroup = true;
             }
-        }
-        if (church.schedules.isEmpty()) {
-            addText(card, "No Mass, Confession, or Adoration times are listed.",
-                    14, R.color.text_tertiary, false);
         }
 
         LinearLayout actions = new LinearLayout(context);
@@ -509,10 +776,13 @@ public class NearbyChurchesFragment extends Fragment {
         return card;
     }
 
-    private List<String> getScheduleEntries(MassTimesClient.Church church, String category) {
+    private List<String> getScheduleEntries(
+            List<MassTimesClient.Schedule> schedules,
+            String serviceType
+    ) {
         List<String> entries = new ArrayList<>();
-        for (MassTimesClient.Schedule schedule : church.schedules) {
-            if (!category.equals(schedule.type)) {
+        for (MassTimesClient.Schedule schedule : schedules) {
+            if (!serviceType.equals(schedule.type)) {
                 continue;
             }
             String time = MassTimesClient.formatTime(schedule.start);
@@ -520,7 +790,7 @@ public class NearbyChurchesFragment extends Fragment {
             if (!end.isEmpty()) {
                 time = joinNonEmpty("–", time, end);
             }
-            String line = joinNonEmpty(" · ", schedule.day, time, schedule.language);
+            String line = joinNonEmpty(" · ", selectedDay, time, schedule.language);
             if (!schedule.comment.isEmpty()) {
                 line = joinNonEmpty(" — ", line, schedule.comment);
             }
@@ -529,6 +799,19 @@ public class NearbyChurchesFragment extends Fragment {
             }
         }
         return entries;
+    }
+
+    private static final class FilteredParish {
+        final MassTimesClient.Church church;
+        final List<MassTimesClient.Schedule> schedules;
+
+        FilteredParish(
+                MassTimesClient.Church church,
+                List<MassTimesClient.Schedule> schedules
+        ) {
+            this.church = church;
+            this.schedules = schedules;
+        }
     }
 
     private void addText(
@@ -557,14 +840,26 @@ public class NearbyChurchesFragment extends Fragment {
         parent.addView(view, params);
     }
 
+    private void addDivider(LinearLayout parent, int topMarginDp) {
+        View divider = new View(requireContext());
+        divider.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.divider));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(1)
+        );
+        params.topMargin = dp(topMarginDp);
+        params.bottomMargin = dp(8);
+        parent.addView(divider, params);
+    }
+
     private void addAction(LinearLayout parent, String label, Runnable action) {
         Button button = new Button(requireContext());
-        button.setBackgroundResource(R.drawable.button_secondary);
+        button.setBackgroundResource(R.drawable.button_parish_action);
         button.setTextColor(ContextCompat.getColor(requireContext(), R.color.primary_light));
         button.setText(label);
-        button.setTextSize(12);
-        button.setMinHeight(dp(40));
-        button.setPadding(dp(8), 0, dp(8), 0);
+        button.setTextSize(13);
+        button.setMinHeight(dp(44));
+        button.setPadding(dp(12), 0, dp(12), 0);
         button.setOnClickListener(ignored -> action.run());
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -689,6 +984,12 @@ public class NearbyChurchesFragment extends Fragment {
         searchButton = null;
         statusView = null;
         resultsContainer = null;
+        parishSearchInput = null;
+        dayFilterScrollView = null;
+        dayFilterContainer = null;
+        dayFilterButtons.clear();
+        serviceFilterButton = null;
+        serviceFilterLabel = null;
         super.onDestroyView();
     }
 

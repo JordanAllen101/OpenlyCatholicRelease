@@ -1,308 +1,96 @@
 package com.openlycatholic.app.examination;
 
-
 public class ExaminationData {
 
-
     public static String[] categories = {
-
-
-            "Love of God",
-
-            "The Ten Commandments",
-
-            "Family and Relationships",
-
-            "Marriage and Spouse",
-
-            "Children and Parenting",
-
-            "Personal Moral Life",
-
-            "Human Dignity and Respect for Life",
-
-            "Social Justice and Charity",
-
-            "Work and Community",
-
-            "Care for God's Creation",
-
-            "Final Reflection"
-
-
+            "1. God and Faith",
+            "2-3. God's Name and the Lord's Day",
+            "4. Family and Authority",
+            "5. Life and Human Dignity",
+            "6 and 9. Marriage and Chastity",
+            "7 and 10. Property and Stewardship",
+            "8. Truth and Reputation",
+            "Works of Mercy and Justice",
+            "The Beatitudes and Inner Life",
+            "Work, Community, and Creation",
+            "Confession and Making Amends"
     };
-
-
-
-
 
     public static String[][] questions = {
-
-
-
             {
-
-
-                    "I have not placed God first in my life",
-
-                    "I have failed to pray every day",
-
-                    "I have failed to attend Mass every Sunday and Holy Day of Obligation",
-
-                    "I have failed to fully participate at Mass",
-
-                    "I have failed to read Scripture and grow in my faith",
-
-                    "I have failed to ask the Holy Spirit for help overcoming sin and temptation",
-
-                    "I have failed to thank God for creating me and loving me",
-
-                    "I have held resentment toward God, the Church, or Church authorities"
-
-
+                    "I have deliberately put money, status, pleasure, or another created thing before God.",
+                    "I have knowingly neglected my responsibility to learn or live the faith.",
+                    "I have knowingly misrepresented the Catholic faith to deceive or harm someone.",
+                    "I have mocked another person's faith or pressured them to violate their conscience.",
+                    "I have sought supernatural guidance through divination, mediums, or magic."
             },
-
-
-
-
-
             {
-
-
-                    "I have placed something above God",
-
-                    "I have misused God's name through swearing, cursing, or disrespect",
-
-                    "I have failed to keep the Lord's Day holy",
-
-                    "I have failed to honor my father, mother, or legitimate authority",
-
-                    "I have harmed another person physically, verbally, or emotionally",
-
-                    "I have failed to respect the dignity of others",
-
-                    "I have stolen, wasted, or damaged what belongs to others",
-
-                    "I have lied, gossiped, or harmed someone's reputation",
-
-                    "I have been jealous or discontent with what others have"
-
-
+                    "I have used God's name irreverently or invoked it to deceive or harm.",
+                    "I have knowingly missed Sunday Mass or a holy day of obligation without a serious reason.",
+                    "I have received Holy Communion while aware of an unconfessed grave sin.",
+                    "I have deliberately disrupted worship or treated sacred things with contempt.",
+                    "I have knowingly and repeatedly neglected prayer."
             },
-
-
-
-
-
-
             {
-
-
-                    "I have failed to forgive those who have hurt me",
-
-                    "I have held grudges or allowed resentment to grow",
-
-                    "I have spoken harshly or disrespectfully to others",
-
-                    "I have gossiped about family, friends, coworkers, or others",
-
-                    "I have failed to be patient, kind, gentle, and self-controlled"
-
-
+                    "I have deliberately disrespected my parents or refused a reasonable duty toward them.",
+                    "I have knowingly neglected a serious duty to care for or support my family.",
+                    "I have used authority in my family to control, threaten, or demean someone.",
+                    "If I am a parent or guardian, I have seriously neglected my duty to guide and protect those in my care.",
+                    "If I am a parent or guardian, I have knowingly neglected to help form those in my care in the faith."
             },
-
-
-
-
-
-
             {
-
-
-                    "I have failed to care for my spouse with love and generosity",
-
-                    "I have failed to give my spouse proper time, affection, and attention",
-
-                    "I have failed to listen to my spouse's concerns",
-
-                    "I have allowed bitterness or resentment toward my spouse to grow",
-
-                    "I have manipulated, controlled, or bullied my spouse",
-
-                    "I have spoken disrespectfully or used hurtful language toward my spouse",
-
-                    "I have failed to remain faithful in my marriage",
-
-                    "I have failed to respect the dignity and purpose of marital sexuality"
-
-
+                    "I have intentionally harmed another person, threatened them, or encouraged violence.",
+                    "I have bullied, humiliated, or exploited another person.",
+                    "I have denied someone fair treatment or help because of prejudice.",
+                    "I have directly participated in abortion, euthanasia, or another intentional taking of innocent human life.",
+                    "I have seriously neglected the safety or care of a dependent person entrusted to me."
             },
-
-
-
-
-
-
-
             {
-
-
-                    "I have failed to care for the spiritual needs of my children",
-
-                    "I have failed to teach my children about God and the faith",
-
-                    "I have failed to pray with my children",
-
-                    "I have failed to correct my children with love and patience",
-
-                    "I have failed to be a good Christian example for my children",
-
-                    "I have failed to be affectionate, present, and attentive to my children"
-
-
+                    "I have been unfaithful to my spouse or broken my marriage promises.",
+                    "I have persistently withheld care or communication from my spouse in a way that harmed our relationship.",
+                    "I have engaged in sexual relations outside marriage.",
+                    "I have deliberately used contraception in marital relations.",
+                    "I have deliberately viewed or sought out pornography.",
+                    "I have masturbated.",
+                    "I have deliberately dwelt on lustful thoughts or tried to provoke them in another person.",
+                    "I have pressured someone sexually or violated their consent or boundaries."
             },
-
-
-
-
-
-
-
             {
-
-
-                    "I have lied or deceived others",
-
-                    "I have been arrogant, stubborn, or prideful",
-
-                    "I have allowed anger and resentment to control me",
-
-                    "I have refused to forgive others",
-
-                    "I have engaged in lustful thoughts or actions",
-
-                    "I have viewed pornography",
-
-                    "I have committed acts of impurity",
-
-                    "I have used alcohol or drugs irresponsibly",
-
-                    "I have participated in occult practices",
-
-                    "I have ignored opportunities to do good"
-
-
+                    "I have stolen or deliberately damaged another person's property, or knowingly kept what was not mine.",
+                    "I have defrauded someone, withheld just wages, or refused to repay a debt I could repay.",
+                    "I have cheated on taxes or misused funds entrusted to me.",
+                    "I have gambled or spent money in a way that seriously harmed people who depend on me.",
+                    "I have let envy of another person's possessions lead me to resent or mistreat them.",
+                    "I have misused alcohol or drugs, harming myself or others."
             },
-
-
-
-
-
-
-
             {
-
-
-                    "I have failed to respect every human life from conception until natural death",
-
-                    "I have failed to recognize Christ in every person",
-
-                    "I have failed to defend the dignity of others",
-
-                    "I have failed to treat vulnerable people with compassion",
-
-                    "I have allowed prejudice or hatred toward others to grow"
-
-
+                    "I have lied, cheated, or broken a serious promise.",
+                    "I have unjustly damaged someone's reputation through gossip or false claims.",
+                    "I have violated someone's legitimate confidence without a just reason.",
+                    "I have used deception to manipulate another person, including online."
             },
-
-
-
-
-
-
-
             {
-
-
-                    "I have failed to care for the poor and vulnerable",
-
-                    "I have failed to be generous with my time and resources",
-
-                    "I have failed to work for justice and the good of others",
-
-                    "I have failed to consider how my choices affect others",
-
-                    "I have failed to pray for those suffering around the world"
-
-
+                    "I have refused practical help to someone in serious need when I could reasonably provide it.",
+                    "I have ignored a responsibility to visit or care for someone who was sick, isolated, or imprisoned.",
+                    "I have denied fair treatment or just pay to a worker, neighbor, or stranger.",
+                    "I have treated a poor or vulnerable person with contempt."
             },
-
-
-
-
-
-
-
             {
-
-
-                    "I have been dishonest or unethical in my work",
-
-                    "I have failed to give a fair day's work",
-
-                    "I have failed to treat coworkers and employees with dignity",
-
-                    "I have failed to pay what I owe, including taxes",
-
-                    "I have failed to contribute positively to my community"
-
-
+                    "I have taken credit for another person's work or sought recognition by diminishing them.",
+                    "I have deliberately held on to hatred or sought revenge.",
+                    "I have let envy or greed lead me to harm or exploit someone.",
+                    "I have knowingly overindulged in food or drink and seriously neglected my duties.",
+                    "I have knowingly ignored a serious duty because I preferred comfort or convenience."
             },
-
-
-
-
-
-
-
             {
-
-
-                    "I have failed to care for God's creation",
-
-                    "I have wasted resources unnecessarily",
-
-                    "I have failed to live responsibly with God's gifts",
-
-                    "I have failed to make choices that protect creation"
-
-
+                    "I have been dishonest in my work or treated coworkers, employees, or people I serve unjustly.",
+                    "I have knowingly neglected a serious responsibility I accepted in my work or community.",
+                    "I have deliberately wasted resources or caused avoidable harm to creation."
             },
-
-
-
-
-
-
-
             {
-
-
-                    "I need to confess these sins honestly and completely",
-
-                    "I need to seek God's forgiveness with true repentance",
-
-                    "I need to resolve to avoid these sins in the future",
-
-                    "I trust in God's mercy and forgiveness"
-
-
+                    "I have knowingly withheld a mortal sin in Confession.",
+                    "I have refused to make reasonable restitution or correct a falsehood that harmed someone.",
+                    "I have refused to apologize or seek reconciliation for harm I caused, when it was safe and appropriate."
             }
-
-
-
     };
-
-
 }

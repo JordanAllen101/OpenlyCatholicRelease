@@ -2,7 +2,13 @@ package com.openlycatholic.app.examination;
 
 
 import android.app.AlertDialog;
+import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,6 +20,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 
@@ -29,9 +36,9 @@ public class ConfessionHistoryFragment extends Fragment {
 
     private ArrayList<ConfessionRecord> records;
 
-    private ArrayAdapter<String> adapter;
+    private ArrayAdapter<CharSequence> adapter;
 
-    private ArrayList<String> display;
+    private ArrayList<CharSequence> display;
 
 
 
@@ -103,18 +110,13 @@ public class ConfessionHistoryFragment extends Fragment {
 
 
         adapter = new ArrayAdapter<>(
-
                 requireContext(),
-
-                android.R.layout.simple_list_item_1,
-
+                R.layout.item_confession_history,
+                R.id.historyEntryText,
                 display
-
         );
 
-
-
-
+        listView.setEmptyView(view.findViewById(R.id.confessionHistoryEmpty));
 
         listView.setAdapter(adapter);
 
@@ -223,9 +225,7 @@ public class ConfessionHistoryFragment extends Fragment {
 
 
 
-        display =
-
-                new ArrayList<>();
+        display = new ArrayList<>();
 
 
 
@@ -249,17 +249,42 @@ public class ConfessionHistoryFragment extends Fragment {
 
 
 
-            display.add(
-
-                    record.date +
-
-                    "\n" +
-
-                    count +
-
-                    " sins selected"
-
+            String date = String.valueOf(record.date);
+            String detail = count + " sins selected";
+            SpannableStringBuilder entry = new SpannableStringBuilder(date)
+                    .append('\n')
+                    .append(detail);
+            entry.setSpan(
+                    new StyleSpan(Typeface.BOLD),
+                    0,
+                    date.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
             );
+            entry.setSpan(
+                    new ForegroundColorSpan(ContextCompat.getColor(
+                            requireContext(),
+                            R.color.primary_light
+                    )),
+                    0,
+                    date.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            );
+            entry.setSpan(
+                    new RelativeSizeSpan(0.9f),
+                    date.length() + 1,
+                    entry.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            );
+            entry.setSpan(
+                    new ForegroundColorSpan(ContextCompat.getColor(
+                            requireContext(),
+                            R.color.text_secondary
+                    )),
+                    date.length() + 1,
+                    entry.length(),
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            );
+            display.add(entry);
 
 
         }
